@@ -1,0 +1,16 @@
+haystack-ai
+chroma-haystack
+sentence-transformers>=4.1.0
+transformers
+torch
+openai
+python-dotenv
+pypdf
+python-docx
+openpyxl
+pandas
+trafilatura
+python-pptx
+fastapi
+uvicorn[standard]
+python-multipart
