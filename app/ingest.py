@@ -1,4 +1,5 @@
 import re
+import shutil
 from pathlib import Path
 
 from haystack import Pipeline, component
@@ -51,6 +52,12 @@ def get_document_store(user_id: str):
             collection_name=get_collection_name(uid),
         )
     return state.document_stores[uid]
+
+
+def reset_user_store(user_id: str):
+    uid = normalize_user_id(user_id)
+    state.document_stores.pop(uid, None)
+    state.query_pipelines.pop(uid, None)
 
 
 @component
@@ -122,7 +129,6 @@ def build_indexing_pipeline(user_id: str):
     indexing.connect("docx_converter.documents", "preprocessor.documents")
     indexing.connect("txt_converter.documents", "preprocessor.documents")
     indexing.connect("xlsx_converter.documents", "preprocessor.documents")
-
     indexing.connect("preprocessor.documents", "meta_cleaner.documents")
     indexing.connect("meta_cleaner.documents", "embedder.documents")
     indexing.connect("embedder.documents", "writer.documents")
@@ -150,3 +156,26 @@ def ingest_all_files(user_id: str):
     )
 
     print(f"Indexed {total_files} files for user '{user_id}'.")
+
+
+def delete_user_file(user_id: str, filename: str):
+    upload_dir = get_user_upload_dir(user_id)
+    file_path = upload_dir / filename
+
+    if not file_path.exists() or not file_path.is_file():
+        return False
+
+    file_path.unlink()
+    return True
+
+
+def delete_all_user_files(user_id: str):
+    upload_dir = get_user_upload_dir(user_id)
+    chroma_dir = get_user_chroma_dir(user_id)
+
+    if upload_dir.exists():
+        shutil.rmtree(upload_dir, ignore_errors=True)
+    if chroma_dir.exists():
+        shutil.rmtree(chroma_dir, ignore_errors=True)
+
+    reset_user_store(user_id)

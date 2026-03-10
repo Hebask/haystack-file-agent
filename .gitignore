@@ -2,6 +2,11 @@
 __pycache__/
 *.pyc
 .env
+
 data/chroma_db/
 data/uploads/
 data/app.db
+
+.vscode/
+.idea/
+*.log

@@ -10,10 +10,12 @@ from app.ingest import (
     get_uploaded_files,
     ingest_all_files,
     normalize_user_id,
+    delete_user_file,
+    delete_all_user_files,
 )
 from app.agent_app import agent_answer
 from app.ask import get_query_pipeline, reset_query_pipeline
-from app.history import init_db, get_recent_history
+from app.history import init_db, get_recent_history, delete_user_history
 from app import state
 
 
@@ -72,11 +74,16 @@ def upload_file(
     with save_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    ingest_all_files(uid)
+    reset_query_pipeline(uid)
+    state.query_pipelines[uid] = get_query_pipeline(uid)
+
     return {
-        "message": "File uploaded successfully",
+        "message": "File uploaded successfully and reindexed",
         "user_id": uid,
         "filename": filename,
         "path": str(save_path),
+        "files": get_uploaded_files(uid),
     }
 
 
@@ -92,6 +99,50 @@ def reindex_files(user_id: str = Query(...)):
         "message": "Reindex completed",
         "user_id": uid,
         "files": get_uploaded_files(uid),
+    }
+
+
+@app.delete("/files/{filename}")
+def remove_file(filename: str, user_id: str = Query(...)):
+    uid = normalize_user_id(user_id)
+
+    deleted = delete_user_file(uid, filename)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    remaining_files = get_uploaded_files(uid)
+
+    if remaining_files:
+        ingest_all_files(uid)
+        reset_query_pipeline(uid)
+        state.query_pipelines[uid] = get_query_pipeline(uid)
+        message = "File deleted and remaining files reindexed"
+    else:
+        reset_query_pipeline(uid)
+        state.query_pipelines.pop(uid, None)
+        message = "File deleted. No files remain for this user"
+
+    return {
+        "message": message,
+        "user_id": uid,
+        "deleted_file": filename,
+        "files": remaining_files,
+    }
+
+
+@app.delete("/users/{user_id}")
+def delete_user(user_id: str):
+    uid = normalize_user_id(user_id)
+
+    files_before = get_uploaded_files(uid)
+    history_deleted = delete_user_history(uid)
+    delete_all_user_files(uid)
+
+    return {
+        "message": "User data deleted",
+        "user_id": uid,
+        "deleted_files_count": len(files_before),
+        "deleted_history_count": history_deleted,
     }
 
 

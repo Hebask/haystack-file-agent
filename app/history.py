@@ -62,8 +62,15 @@ def format_history_text(user_id: str, limit: int = 6) -> str:
 
     lines = []
     for row in rows:
-        role = row["role"]
-        content = row["content"]
-        lines.append(f"{role}: {content}")
-
+        lines.append(f"{row['role']}: {row['content']}")
     return "\n".join(lines)
+
+
+def delete_user_history(user_id: str):
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM chat_history WHERE user_id = ?", (user_id,))
+    deleted = cur.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
